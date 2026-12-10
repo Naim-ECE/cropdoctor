@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String      @id @default(cuid())
+  email     String      @unique
+  credits   Int         @default(0)
+  createdAt DateTime    @default(now())
+  sessions  Session[]
+  diagnoses Diagnosis[]
+  purchases Purchase[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One-time e-mail login codes. Only a keyed hash of the code is stored.
+model LoginCode {
+  id         String    @id
+  email      String
+  codeHash   String
+  attempts   Int       @default(0)
+  ipHash     String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+model Diagnosis {
+  id         String    @id @default(cuid())
+  userId     String?
+  visitorId  String
+  ipHash     String
+  imageHash  String
+  crop       String?
+  result     Json
+  model      String
+  cached     Boolean   @default(false)
+  unlockedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([visitorId, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([imageHash, crop])
+  @@index([userId, createdAt])
+}
+
+model Purchase {
+  id          String    @id @default(cuid())
+  providerOrderId String @unique @map("lsOrderId")
+  userId      String
+  email       String
+  pack        String
+  credits     Int
+  amountCents Int
+  currency    String
+  testMode    Boolean   @default(false)
+  refundedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
